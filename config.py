@@ -10,7 +10,7 @@ CONFIG_PATH = Path(__file__).parent / "config.json"
 DEFAULTS = {
     "pexels_api_key": "",
     "pixabay_api_key": "",
-    "youtube_client_secret": "",
+    "youtube_client_secret": "client_secret.json",
     "edge_tts_voice": "tr-TR-EmelNeural",
     "whisper_model": "tiny",
     "output_dir": "output",

@@ -3,8 +3,10 @@ edge-tts
 yt-dlp
 moviepy==1.0.3
 opencv-python
+numpy
 Pillow
 customtkinter
 google-api-python-client
 google-auth-oauthlib
+google-auth-httplib2
 requests

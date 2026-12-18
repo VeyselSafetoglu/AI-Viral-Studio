@@ -491,7 +491,7 @@ class App:
         from core.uploader import upload
         self._run(lambda: upload(
             video_path=v, title=t, description=d, tags=tags,
-            client_secret_file=cfg_module.get("youtube_client_secret", "client_secret.json"),
+            client_secret_file=cfg_module.get("youtube_client_secret") or "client_secret.json",
             log=self._log,
         ))
 

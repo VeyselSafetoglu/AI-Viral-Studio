@@ -1,0 +1,10 @@
+faster-whisper
+edge-tts
+yt-dlp
+moviepy==1.0.3
+opencv-python
+Pillow
+customtkinter
+google-api-python-client
+google-auth-oauthlib
+requests

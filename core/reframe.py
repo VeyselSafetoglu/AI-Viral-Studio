@@ -1,5 +1,5 @@
 """
-reframe.py — 9:16 akıllı kırpma (yüz takibi) + Ken Burns zoom efekti.
+reframe.py — Smart 9:16 vertical crop (face tracking) + Ken Burns zoom effect.
 """
 import cv2
 import numpy as np
@@ -20,19 +20,19 @@ def _get_cascade():
 
 
 def _detect_face_cx(frame: np.ndarray) -> Optional[int]:
-    """Karedeki yüzün yatay merkezini döndürür. Yoksa None."""
+    """Returns the horizontal center of the largest detected face, or None."""
     gray = cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY)
     cascade = _get_cascade()
     faces = cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(40, 40))
     if len(faces) == 0:
         return None
-    # En büyük yüz
+    # Largest detected face
     x, y, w, h = max(faces, key=lambda f: f[2] * f[3])
     return x + w // 2
 
 
 def _crop_frame(frame: np.ndarray, cx: int) -> np.ndarray:
-    """Verilen yatay merkez etrafında 9:16 kırpma yapar."""
+    """Crops the frame to 9:16 around the given horizontal center."""
     h, w = frame.shape[:2]
     crop_w = int(h * TARGET_W / TARGET_H)
     crop_w = min(crop_w, w)
@@ -50,18 +50,18 @@ def _crop_frame(frame: np.ndarray, cx: int) -> np.ndarray:
 
 def crop_9_16(clip, use_face_tracking: bool = True, log: Optional[Callable] = None):
     """
-    MoviePy clip'ini 9:16 formatına kırpar.
-    use_face_tracking=True ise yüzü takip eder, değilse ortadan keser.
+    Crops a MoviePy clip to vertical 9:16 format.
+    Tracks the largest face when use_face_tracking=True; otherwise center-crops.
     """
-    if log: log("[REFRAME] 9:16 kırpma başlıyor...")
+    if log: log("[REFRAME] Starting 9:16 crop...")
 
     orig_w, orig_h = clip.size
-    crop_w_center = orig_w // 2  # Fallback merkez
+    crop_w_center = orig_w // 2  # Fallback center
 
-    # Yüz tespiti için ara kareler
+    # Sample frames for face tracking
     face_positions = {}
     if use_face_tracking:
-        sample_times = np.linspace(0, clip.duration - 0.1, min(20, int(clip.duration * 2)))
+        sample_times = np.linspace(0, clip.duration - 0.1, min(20, max(1, int(clip.duration * 2))))
         for t in sample_times:
             frame = clip.get_frame(t)
             cx = _detect_face_cx(frame)
@@ -70,7 +70,7 @@ def crop_9_16(clip, use_face_tracking: bool = True, log: Optional[Callable] = No
     def _process_frame(get_frame, t):
         frame = get_frame(t)
         if use_face_tracking and face_positions:
-            # En yakın örneklenen zaman
+            # Nearest sampled timestamp
             closest_t = min(face_positions.keys(), key=lambda k: abs(k - t))
             cx = face_positions[closest_t]
         else:
@@ -79,16 +79,16 @@ def crop_9_16(clip, use_face_tracking: bool = True, log: Optional[Callable] = No
 
     result = clip.fl(_process_frame, apply_to=["mask"])
     result = result.set_duration(clip.duration)
-    if log: log("[REFRAME] Kırpma tamamlandı.")
+    if log: log("[REFRAME] Crop completed.")
     return result
 
 
 def apply_ken_burns(clip, scale_end: float = 1.12, log: Optional[Callable] = None):
     """
-    Yavaş zoom-in efekti (Ken Burns).
-    scale_end: Videonun sonunda ulaşılacak zoom seviyesi (1.0 = normal)
+    Applies a subtle slow zoom-in effect (Ken Burns).
+    scale_end: Target zoom scale at the end of the clip (1.0 = no zoom).
     """
-    if log: log("[ZOOM] Ken Burns efekti uygulanıyor...")
+    if log: log("[ZOOM] Applying Ken Burns effect...")
     dur = clip.duration
     w, h = clip.size
 
@@ -98,23 +98,23 @@ def apply_ken_burns(clip, scale_end: float = 1.12, log: Optional[Callable] = Non
         new_w = int(w * scale)
         new_h = int(h * scale)
         resized = cv2.resize(frame, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
-        # Merkezi al
+        # Keep center crop
         x1 = (new_w - w) // 2
         y1 = (new_h - h) // 2
         return resized[y1:y1 + h, x1:x1 + w]
 
     result = clip.fl(_zoom_frame)
-    if log: log("[ZOOM] Tamamlandı.")
+    if log: log("[ZOOM] Completed.")
     return result
 
 
 def sharpen(clip, strength: float = 1.5, log: Optional[Callable] = None):
-    """Unsharp Mask ile keskinleştirme."""
-    if log: log("[SHARPEN] Keskinleştirme uygulanıyor...")
+    """Applies an unsharp-style convolution sharpening filter."""
+    if log: log("[SHARPEN] Applying sharpening filter...")
     kernel = np.array([
-        [0, -1,  0],
-        [-1, 4 + (1/strength), -1],
-        [0, -1,  0]
+        [0, -1, 0],
+        [-1, 4 + (1 / strength), -1],
+        [0, -1, 0],
     ], dtype=np.float32) * strength
 
     def _sharpen_frame(frame):

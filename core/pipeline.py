@@ -1,8 +1,7 @@
 """
-pipeline.py — Ana video üretim orkestrasyonu.
-Her adım bağımsız modüllere delege edilir.
+pipeline.py — Main video production orchestrator.
+Each step is delegated to an independent module under core/.
 """
-import os
 import shutil
 import tempfile
 from pathlib import Path
@@ -18,7 +17,7 @@ def run(
     video_path: str,
     voice_text: str,
     output_path: str,
-    voice: str = "tr-TR-EmelNeural",
+    voice: str = "en-US-JennyNeural",
     bgm_path: Optional[str] = None,
     use_face_crop: bool = True,
     use_zoom: bool = True,
@@ -28,14 +27,14 @@ def run(
     log: Optional[Callable] = None,
 ) -> str:
     """
-    Tam pipeline:
-    1. Edge-TTS ile seslendirme
-    2. 9:16 Akıllı kırpma (yüz takibi)
+    Runs the full production pipeline:
+    1. Edge-TTS neural voiceover
+    2. Smart 9:16 crop (optional face tracking)
     3. Ken Burns zoom
-    4. BGM karıştırma (ducking)
-    5. Whisper ile altyazı çıkarma
-    6. Hormozi altyazı yakma
-    7. Keskinleştirme + HD export
+    4. Background music mixing (ducking)
+    5. Whisper transcription
+    6. Hormozi-style subtitle burn-in
+    7. Sharpening + HD export
 
     Returns: output_path
     """
@@ -45,30 +44,31 @@ def run(
     video_id = Path(video_path).stem
 
     def _log(msg, tag=""):
-        if log: log(msg, tag)
+        if log:
+            log(msg, tag)
 
     try:
-        # ── 1. Seslendirme ────────────────────────────────────────────────
-        _log("[1/6] Edge-TTS seslendiriliyor...", "info")
+        # ── 1. Voiceover ─────────────────────────────────────────────────
+        _log("[1/6] Generating Edge-TTS voiceover...", "info")
         voice_audio = str(tmp / f"voice_{video_id}.mp3")
         tts_generate(voice_text, voice_audio, voice=voice, log=log)
 
-        # ── 2. Video + Ses Kesme ─────────────────────────────────────────
-        _log("[2/6] Video ve ses hizalanıyor...", "info")
+        # ── 2. Video + Audio Alignment ───────────────────────────────────
+        _log("[2/6] Aligning video and audio...", "info")
         with VideoFileClip(video_path) as vc, AudioFileClip(voice_audio) as ac:
-            dur = min(vc.duration, ac.duration, 60.0)  # Max 60s Shorts sınırı
+            dur = min(vc.duration, ac.duration, 60.0)  # Max 60s Shorts limit
             v_clip = vc.subclip(0, dur)
 
-            # ── 3. Kırpma (9:16) ─────────────────────────────────────────
-            _log("[3/6] 9:16 Akıllı kırpma...", "info")
+            # ── 3. Smart 9:16 Crop ───────────────────────────────────────
+            _log("[3/6] Smart 9:16 reframing...", "info")
             v_clip = crop_9_16(v_clip, use_face_tracking=use_face_crop, log=log)
 
-            # ── 4. Zoom ───────────────────────────────────────────────────
+            # ── 4. Ken Burns Zoom ────────────────────────────────────────
             if use_zoom:
                 v_clip = apply_ken_burns(v_clip, scale_end=1.08, log=log)
 
-            # ── 5. Ses Karıştırma (Ducking) ──────────────────────────────
-            _log("[4/6] Ses karıştırılıyor...", "info")
+            # ── 5. Audio Mixing (Ducking) ────────────────────────────────
+            _log("[4/6] Mixing audio...", "info")
             voice_clip = ac.subclip(0, dur)
             if bgm_path and Path(bgm_path).exists():
                 with AudioFileClip(bgm_path) as bgm:
@@ -79,13 +79,13 @@ def run(
             else:
                 v_clip = v_clip.set_audio(voice_clip)
 
-            # ── 6. Keskinleştirme ─────────────────────────────────────────
+            # ── 6. Sharpening ────────────────────────────────────────────
             if use_sharpen:
                 v_clip = sharpen(v_clip, log=log)
 
             # ── Export ───────────────────────────────────────────────────
             raw_out = str(tmp / f"raw_{video_id}.mp4")
-            _log("[5/6] Video dışa aktarılıyor (HD)...", "info")
+            _log("[5/6] Exporting video (HD)...", "info")
             v_clip.write_videofile(
                 raw_out,
                 fps=30,
@@ -97,10 +97,10 @@ def run(
                 logger=None,
             )
 
-        # ── 7. Altyazı ────────────────────────────────────────────────────
+        # ── 7. Subtitles ─────────────────────────────────────────────────
         final = raw_out
         if use_subtitles:
-            _log("[6/6] Hormozi altyazılar hazırlanıyor...", "info")
+            _log("[6/6] Building Hormozi-style subtitles...", "info")
             wav_path = str(tmp / "voice_for_stt.wav")
             extract_audio(voice_audio, wav_path, log=log)
             segments = transcribe(wav_path, model_size=whisper_model, log=log)
@@ -112,12 +112,12 @@ def run(
                 burn_subtitles(raw_out, ass_path, subbed, log=log)
                 final = subbed
 
-        # ── Çıktıyı hedefe taşı ──────────────────────────────────────────
+        # ── Move final output to destination ─────────────────────────────
         Path(output_path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(final, output_path)
-        _log(f"✅ Video hazır: {Path(output_path).name}", "ok")
+        _log(f"Video ready: {Path(output_path).name}", "ok")
         return output_path
 
     finally:
-        # Temp dosyaları temizle
+        # Clean up temporary workspace
         shutil.rmtree(tmp, ignore_errors=True)

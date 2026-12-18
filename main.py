@@ -1,8 +1,8 @@
 """
-main.py — Giriş noktası.
+main.py — Application entry point.
 """
 import sys
-from pathlib import Path
+
 
 def main():
     try:
@@ -11,10 +11,11 @@ def main():
         app.run()
     except Exception as e:
         import traceback
-        print("KRITIK HATA:", e)
+        print("CRITICAL ERROR:", e)
         traceback.print_exc()
-        input("Devam etmek için Enter'a bas...")
+        input("Press Enter to exit...")
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()

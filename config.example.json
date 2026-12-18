@@ -2,7 +2,7 @@
   "pexels_api_key": "",
   "pixabay_api_key": "",
   "youtube_client_secret": "client_secret.json",
-  "edge_tts_voice": "tr-TR-EmelNeural",
+  "edge_tts_voice": "en-US-JennyNeural",
   "whisper_model": "tiny",
   "output_dir": "output",
   "temp_dir": "temp"

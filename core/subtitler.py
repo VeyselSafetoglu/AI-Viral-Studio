@@ -1,28 +1,30 @@
 """
-subtitler.py — Hormozi stili ASS altyazı üretimi ve yakma.
+subtitler.py — Hormozi-style ASS subtitle generation and FFmpeg burn-in.
 """
 import subprocess
-import re
 from pathlib import Path
 from typing import List, Dict, Optional, Callable
 
 
-# ─── ASS Renk Formatı ─────────────────────────────────────────────────────
+# ─── ASS Color Formatting (BGR) ──────────────────────────────────────────────
 def _bgr(r, g, b) -> str:
     return f"&H00{b:02X}{g:02X}{r:02X}"
 
-WHITE   = _bgr(255, 255, 255)
-YELLOW  = _bgr(255, 220, 0)
-ORANGE  = _bgr(255, 140, 0)
 
-# ─── Zaman Biçimlendirme ───────────────────────────────────────────────────
+WHITE  = _bgr(255, 255, 255)
+YELLOW = _bgr(255, 220, 0)
+ORANGE = _bgr(255, 140, 0)
+
+
+# ─── Timestamp Formatting ────────────────────────────────────────────────────
 def _ts(sec: float) -> str:
     h = int(sec // 3600)
     m = int((sec % 3600) // 60)
     s = sec % 60
     return f"{h}:{m:02d}:{s:06.3f}".replace(".", ",")[:11]
 
-# ─── Hormozi ASS Üretici ───────────────────────────────────────────────────
+
+# ─── Hormozi ASS Generator ───────────────────────────────────────────────────
 def segments_to_ass(
     segments: List[Dict],
     output_path: str,
@@ -31,8 +33,8 @@ def segments_to_ass(
     log: Optional[Callable] = None,
 ) -> str:
     """
-    Segmentleri Hormozi stili ASS altyazı dosyasına dönüştürür.
-    Her kelime ayrı ayrı, büyük harf, sarı vurgu.
+    Converts transcript segments into a Hormozi-style ASS subtitle file.
+    Each active word is highlighted in uppercase yellow.
     """
     header = f"""[Script Info]
 ScriptType: v4.00+
@@ -58,15 +60,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         if not words:
             continue
 
-        seg_dur  = seg["end"] - seg["start"]
+        seg_dur = seg["end"] - seg["start"]
         word_dur = seg_dur / len(words)
 
         for i, word in enumerate(words):
             w_start = seg["start"] + i * word_dur
-            w_end   = w_start + word_dur
-            upper   = word.upper()
+            w_end = w_start + word_dur
 
-            # Build line: previous words dim, current word YELLOW, next words dim
+            # Build line: surrounding words dimmed, active word highlighted in YELLOW
             parts = []
             for j, w in enumerate(words):
                 wu = w.upper()
@@ -85,7 +86,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     with open(output_path, "w", encoding="utf-8-sig") as f:
         f.write(content)
 
-    if log: log(f"[SUB] ASS altyazı oluşturuldu: {Path(output_path).name}")
+    if log: log(f"[SUB] ASS subtitle file created: {Path(output_path).name}")
     return output_path
 
 
@@ -95,17 +96,17 @@ def burn_subtitles(
     output_path: str,
     log: Optional[Callable] = None,
 ) -> str:
-    """FFmpeg ile ASS altyazısını videoya gömer."""
-    if log: log(f"[SUB] Altyazı yakılıyor...")
+    """Burns an ASS subtitle file into the video using FFmpeg."""
+    if log: log("[SUB] Burning subtitles into video...")
     ass_escaped = ass_path.replace("\\", "/").replace(":", "\\:")
     cmd = [
         "ffmpeg", "-y", "-i", video_path,
         "-vf", f"ass={ass_escaped}",
         "-c:v", "libx264", "-crf", "18", "-preset", "fast",
-        "-c:a", "copy", output_path, "-loglevel", "error"
+        "-c:a", "copy", output_path, "-loglevel", "error",
     ]
     result = subprocess.run(cmd, capture_output=True)
     if result.returncode != 0:
-        raise RuntimeError(f"FFmpeg altyazı hatası: {result.stderr.decode(errors='replace')}")
-    if log: log(f"[SUB] Altyazı yüklendi: {Path(output_path).name}")
+        raise RuntimeError(f"FFmpeg subtitle error: {result.stderr.decode(errors='replace')}")
+    if log: log(f"[SUB] Subtitles burned: {Path(output_path).name}")
     return output_path

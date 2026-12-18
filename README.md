@@ -1,84 +1,84 @@
 # AI Viral Studio
 
-**AI Viral Studio**, YouTube Shorts ve dikey (9:16) kısa video üretim sürecini tek bir masaüstü arayüzde birleştiren, modüler ve açık kaynaklı bir Python otomasyon aracıdır. İçerik bulma, hook/senaryo hazırlama, Türkçe seslendirme, kelime bazlı altyazı üretimi, akıllı dikey kırpma ve YouTube'a yükleme adımlarını uçtan uca otomatikleştirir.
+**AI Viral Studio** is a modular, open-source Python desktop application that automates the end-to-end production of YouTube Shorts and vertical (9:16) short-form videos. It unifies video discovery, viral hook/script generation, neural text-to-speech, word-level subtitle generation, smart face-tracked reframing, and YouTube Data API v3 uploading in a single clean interface.
 
-> **Güvenlik:** Bu depoda hiçbir API anahtarı, OAuth kimlik bilgisi veya kişisel veri bulunmaz. Tüm anahtarlar yalnızca yerel makinenizde tutulur ve `.gitignore` ile sürüm kontrolünden hariç bırakılır.
-
----
-
-## Projenin Amacı
-
-Kısa video üretiminde tekrar eden teknik adımları (video arama, dikey formata uyarlama, seslendirme, altyazı zamanlama ve yükleme) otomatikleştirerek içerik üreticilerinin kurgu ve araçlar arası geçiş yerine fikir ve kaliteye odaklanmasını sağlar.
+> **Security:** This repository contains zero API keys, OAuth credentials, or personal data. All credentials remain strictly local on your machine and are excluded from version control via `.gitignore`.
 
 ---
 
-## İş Akışı (Pipeline)
+## Purpose
+
+Creating short-form content involves many repetitive technical steps—searching for footage, reframing to vertical 9:16, generating voiceovers, timing subtitles, and uploading. AI Viral Studio automates those steps into one streamlined workflow so creators can focus on ideas and quality instead of switching between tools.
+
+---
+
+## Workflow (Pipeline)
 
 ```mermaid
 flowchart LR
-    A["1. Kaynak Video\n(yt-dlp / Pexels / Pixabay)"] --> B["2. Hook & Senaryo\n(29 şablon, çevrimdışı)"]
-    B --> C["3. Türkçe Seslendirme\n(Edge-TTS)"]
-    C --> D["4. Transkripsiyon\n(faster-whisper + FFmpeg)"]
-    A --> E["5. Akıllı 9:16 Kırpma\n(OpenCV Yüz Takibi + Ken Burns)"]
-    D --> F["6. Hormozi Stili Altyazı\n(ASS + FFmpeg)"]
+    A["1. Source Footage\n(yt-dlp / Pexels / Pixabay)"] --> B["2. Hook & Script\n(29 templates, offline)"]
+    B --> C["3. Neural Voiceover\n(Edge-TTS)"]
+    C --> D["4. Transcription\n(faster-whisper + FFmpeg)"]
+    A --> E["5. Smart 9:16 Reframe\n(OpenCV Face Tracking + Ken Burns)"]
+    D --> F["6. Hormozi-Style Subtitles\n(ASS + FFmpeg)"]
     E --> F
-    F --> G["7. Çıktı (output/)"]
-    G --> H["8. YouTube Yükleme\n(Data API v3, isteğe bağlı)"]
+    F --> G["7. Output (output/)"]
+    G --> H["8. YouTube Upload\n(Data API v3, optional)"]
 ```
 
-| Aşama | Modül | Görev |
+| Stage | Module | Responsibility |
 | :--- | :--- | :--- |
-| Kaynak Bulma | `core/finder.py` | `yt-dlp` ile viral Shorts arama/indirme veya Pexels/Pixabay stok video çekme |
-| Senaryo | `core/hooks.py` | AI modeli gerektirmeden 29 kanıtlanmış hook şablonu ile anında senaryo üretme |
-| Seslendirme | `core/voice.py` | Microsoft Edge-TTS (`tr-TR-EmelNeural` / `tr-TR-AhmetNeural`) ile ücretsiz Türkçe ses |
-| STT / Hizalama | `core/transcriber.py` | FFmpeg ile ses çıkarımı ve `faster-whisper` ile hızlı metin-zaman eşleştirme |
-| Dikey Format | `core/reframe.py` | OpenCV Haar Cascade yüz takibi ile 1080×1920 kırpma ve Ken Burns zoom |
-| Altyazı | `core/subtitler.py` | Vurgulu Hormozi stili `.ass` altyazı üretimi ve FFmpeg ile videoya yakma |
-| Orkestrasyon | `core/pipeline.py` | Tüm üretim adımlarını sıralı ve kontrollü biçimde yönetme |
-| Yükleme | `core/uploader.py` | OAuth 2.0 üzerinden YouTube Data API v3 ile doğrudan video yükleme |
+| Discovery | `core/finder.py` | Search and download viral Shorts via `yt-dlp`, or fetch stock videos from Pexels/Pixabay |
+| Scripting | `core/hooks.py` | Generate full scripts instantly offline using 29 proven hook templates (no AI model required) |
+| Voiceover | `core/voice.py` | Free, natural neural TTS powered by Microsoft Edge-TTS (English & Turkish voices included) |
+| Transcription | `core/transcriber.py` | Audio extraction with FFmpeg and fast speech-to-text with `faster-whisper` |
+| Vertical Reframe | `core/reframe.py` | OpenCV Haar Cascade face tracking to crop 1080x1920 with optional Ken Burns zoom |
+| Subtitles | `core/subtitler.py` | Dynamic Hormozi-style `.ass` subtitle generation burned in with FFmpeg |
+| Orchestration | `core/pipeline.py` | Runs the complete production pipeline in a clean, isolated temp workspace |
+| Uploading | `core/uploader.py` | Direct YouTube upload via OAuth 2.0 and YouTube Data API v3 |
 
 ---
 
-## Gereksinimler
+## Requirements
 
-- **Python 3.10+** (önerilen: 3.12)
-- **FFmpeg** (sistem `PATH` değişkeninde erişilebilir olmalı)
-- İnternet bağlantısı (yalnızca `edge-tts`, video arama ve isteğe bağlı YouTube yükleme için)
+- **Python 3.10+** (recommended: 3.12)
+- **FFmpeg** installed and available in your system `PATH`
+- Internet connection (only for `edge-tts`, video search, and optional YouTube uploads)
 
 ---
 
-## Kurulum
+## Installation
 
-1. **Depoyu klonlayın:**
+1. **Clone the repository:**
    ```powershell
    git clone https://github.com/VeyselSafetoglu/AI-Viral-Studio.git
    cd AI-Viral-Studio
    ```
 
-2. **Sanal ortam oluşturun (önerilir):**
+2. **Create a virtual environment (recommended):**
    ```powershell
    python -m venv .venv
    .venv\Scripts\activate
    ```
 
-3. **Python bağımlılıklarını yükleyin:**
+3. **Install dependencies:**
    ```powershell
    pip install -r requirements.txt
    ```
 
-4. **FFmpeg kurulumunu doğrulayın:**
+4. **Verify FFmpeg installation:**
    ```powershell
    ffmpeg -version
    ```
 
 ---
 
-## API Anahtarlarını ve YouTube Bağlantısını Ayarlama
+## Configuring API Keys & YouTube Upload
 
-Tüm API anahtarları **isteğe bağlıdır**; sadece kullanacağınız özellikler için gereklidir.
+All API keys are **optional** and are only required for the specific features that use them.
 
-### 1. Yapılandırma dosyasını oluşturun
-`config.example.json` dosyasını `config.json` adıyla kopyalayın (veya uygulama içindeki **Ayarlar** sekmesinden doğrudan girip kaydedin):
+### 1. Create your local config file
+Copy `config.example.json` to `config.json` (or enter and save your keys directly inside the app's **Settings** tab):
 
 ```powershell
 copy config.example.json config.json
@@ -89,77 +89,77 @@ copy config.example.json config.json
   "pexels_api_key": "",
   "pixabay_api_key": "",
   "youtube_client_secret": "client_secret.json",
-  "edge_tts_voice": "tr-TR-EmelNeural",
+  "edge_tts_voice": "en-US-JennyNeural",
   "whisper_model": "tiny",
   "output_dir": "output",
   "temp_dir": "temp"
 }
 ```
 
-### 2. Stok Video API Anahtarları (İsteğe Bağlı)
-- **Pexels:** [pexels.com/api](https://www.pexels.com/api/) üzerinden ücretsiz hesap açıp API anahtarınızı alın ve `pexels_api_key` alanına yazın.
-- **Pixabay:** [pixabay.com/api/docs](https://pixabay.com/api/docs/) üzerinden ücretsiz API anahtarınızı alın ve `pixabay_api_key` alanına yazın.
+### 2. Stock Video API Keys (Optional)
+- **Pexels:** Create a free account at [pexels.com/api](https://www.pexels.com/api/), generate an API key, and paste it into `pexels_api_key`.
+- **Pixabay:** Get a free API key at [pixabay.com/api/docs](https://pixabay.com/api/docs/) and paste it into `pixabay_api_key`.
 
-> `yt-dlp` ile video arama/indirme ve çevrimdışı hook/altyazı özellikleri API anahtarı **gerektirmez**.
+> Searching/downloading via `yt-dlp` and generating offline hooks/scripts require **no API keys**.
 
-### 3. YouTube Data API v3 Kurulumu (Otomatik Yükleme İçin)
-1. [Google Cloud Console](https://console.cloud.google.com/) üzerinde yeni bir proje oluşturun.
-2. **APIs & Services → Library** bölümünden **YouTube Data API v3** servisini etkinleştirin.
-3. **OAuth consent screen** ekranını yapılandırın (Test kullanıcılarına kendi Google hesabınızı ekleyin).
-4. **Credentials → Create Credentials → OAuth client ID** adımlarından uygulama türünü **Desktop app** olarak seçin.
-5. İndirilen JSON dosyasını proje kök dizinine **`client_secret.json`** adıyla kaydedin.
-6. İlk yükleme sırasında tarayıcınız açılır ve sizden OAuth onayı istenir. Onay sonrasında yerel olarak **`youtube_token.pkl`** oluşturulur.
+### 3. YouTube Data API v3 Setup (Optional, for Direct Upload)
+1. Create a new project in [Google Cloud Console](https://console.cloud.google.com/).
+2. Go to **APIs & Services -> Library** and enable **YouTube Data API v3**.
+3. Configure the **OAuth consent screen** (add your Google account as a test user while in testing mode).
+4. Go to **Credentials -> Create Credentials -> OAuth client ID** and choose **Desktop app**.
+5. Download the JSON file and save it in the project root as **`client_secret.json`**.
+6. On your first upload, a browser window will open asking for OAuth consent. Once approved, a local **`youtube_token.pkl`** file is created for future uploads.
 
 ---
 
-## Çalıştırma
+## Running the App
 
-Windows'ta doğrudan başlatıcıyı kullanabilirsiniz:
+On Windows, double-click or run the launcher script:
 
 ```powershell
-.\baslat.bat
+.\start.bat
 ```
 
-veya terminalden:
+Or launch directly with Python:
 
 ```powershell
 python main.py
 ```
 
-Üretilen videolar `output/` klasörüne kaydedilir.
+Exported videos are saved to the `output/` directory.
 
 ---
 
-## Proje Yapısı
+## Project Structure
 
 ```text
 AI-Viral-Studio/
-├── main.py              # Uygulama giriş noktası
-├── gui.py               # CustomTkinter masaüstü arayüzü
-├── config.py            # Yerel config.json yönetimi
-├── config.example.json  # Boş yapılandırma şablonu
-├── requirements.txt     # Python bağımlılıkları
-├── baslat.bat           # Windows hızlı başlatıcı
-├── .gitignore           # Gizli dosyalar ve medya hariç tutma kuralları
+├── main.py              # Application entry point
+├── gui.py               # CustomTkinter desktop interface
+├── config.py            # Local config.json manager
+├── config.example.json  # Blank configuration template
+├── requirements.txt     # Python dependencies
+├── start.bat            # Windows launcher script
+├── .gitignore           # Excludes secrets, tokens, caches, and media
 └── core/
-    ├── finder.py        # yt-dlp ve Pexels/Pixabay video arama
-    ├── hooks.py         # 29 viral hook şablonu ve senaryo üretimi
-    ├── voice.py         # Microsoft Edge-TTS seslendirme
-    ├── transcriber.py   # faster-whisper transkripsiyon ve FFmpeg ses çıkarımı
-    ├── reframe.py       # OpenCV yüz takipli 9:16 kırpma + Ken Burns zoom
-    ├── subtitler.py     # Hormozi stili ASS altyazı üretimi ve yakma
-    ├── pipeline.py      # Uçtan uca üretim orkestrasyonu
-    └── uploader.py      # YouTube Data API v3 yükleyici
+    ├── finder.py        # yt-dlp and Pexels/Pixabay video search
+    ├── hooks.py         # 29 viral hook templates and script generator
+    ├── voice.py         # Microsoft Edge-TTS voiceover engine
+    ├── transcriber.py   # faster-whisper transcription and FFmpeg extraction
+    ├── reframe.py       # OpenCV face-tracked 9:16 crop + Ken Burns zoom
+    ├── subtitler.py     # Hormozi-style ASS subtitle generator & burner
+    ├── pipeline.py      # End-to-end production orchestrator
+    └── uploader.py      # YouTube Data API v3 uploader
 ```
 
 ---
 
-## Güvenlik ve Gizlilik
+## Security & Privacy
 
-Aşağıdaki dosyalar `.gitignore` tarafından otomatik olarak dışarıda bırakılır:
-- `config.json` (API anahtarlarınız)
-- `client_secret.json` / `client_secrets.json` (Google OAuth istemci dosyası)
-- `youtube_token.pkl` / `yt_token.json` (oturum token'ları)
-- `output/`, `temp/` ve üretilen tüm medya dosyaları (`.mp4`, `.mp3`, `.wav`, `.ass`, `.srt`)
+The following files are automatically ignored by `.gitignore`:
+- `config.json` (your local API keys)
+- `client_secret.json` / `client_secrets.json` (Google OAuth client secrets)
+- `youtube_token.pkl` / `yt_token.json` (local OAuth session tokens)
+- `output/`, `temp/`, and all generated media files (`.mp4`, `.mp3`, `.wav`, `.ass`, `.srt`)
 
-Bu dosyaları hiçbir zaman herkese açık bir Git deposuna yüklemeyin.
+Never commit personal credentials or tokens to a public repository.
